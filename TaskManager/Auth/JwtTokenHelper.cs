@@ -9,6 +9,8 @@ namespace TaskManager.Auth;
 
 public class JwtTokenHelper
 {
+    public const string UserIdClaim = "userId";
+
     public Token CreateAccessToken(IConfiguration config,User user)
     {
         Token token = new();
@@ -27,7 +29,7 @@ public class JwtTokenHelper
             signingCredentials: credentials,
             claims:
             [
-                new Claim("userId",user.Id.ToString()),
+                new Claim(UserIdClaim,user.Id.ToString()),
                 new Claim("firstName",user.FirstName),
                 new Claim("lastName",user.LastName),
                 new Claim("email",user.Email)

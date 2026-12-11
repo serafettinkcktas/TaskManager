@@ -75,7 +75,7 @@ public class UserController : ControllerBase
     public async Task<IActionResult> UpdatePassword(UpdatePasswordDto request)
     {
         // dogrulanmis olan kullanicinin tokenindan gelen userid degeri
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         var user = await _dbContext.Users.Include(user => user.RefreshTokens)
             .FirstOrDefaultAsync(u => userId != null && u.Id == Guid.Parse(userId));
 
@@ -153,7 +153,7 @@ public class UserController : ControllerBase
     public async Task<IActionResult> LogOutAll()
     {
         // update passwordla aynı işi yaptı aslında bunları tek bir fonksiyona indirsem de olurdu 
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId != null)
         {
             var refreshTokens = _dbContext.RefreshTokens

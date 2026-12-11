@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TaskManager.Auth;
 using TaskManager.Data;
 using TaskManager.Data.Models.Dtos;
 using TaskManager.Data.Models.Dtos.ProjectDtos;
@@ -26,7 +27,7 @@ public class ProjectController : Controller
     [HttpPost]
     public async Task<IActionResult> CreateProject([FromBody]CreateProjectDto dto)
     {
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId == null)
             throw new UserLoginException("Kullanici bilgileri alinamadi");
         else
@@ -65,7 +66,7 @@ public class ProjectController : Controller
     [HttpGet]
     public async Task<IActionResult> GetProjects()
     {
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId != null)
         {
             
@@ -97,7 +98,7 @@ public class ProjectController : Controller
     [HttpGet("ProjectInfo/{projectId}")]
     public async Task<IActionResult> GetProjectInfo(Guid projectId)
     {
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId != null)
         {
             var project = await _dbContext.ProjectUsers
@@ -123,7 +124,7 @@ public class ProjectController : Controller
     [HttpPut("{projectId}")]
     public async Task<IActionResult> UpdateProjectDetails(Guid projectId, [FromBody]UpdateProjectRequestDto request)
     {
-        var  userId = User.FindFirst("UserId")?.Value;
+        var  userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if(userId == null)
             throw new UserLoginException("Lutfen tekrar giris yapiniz");
         if(!ModelState.IsValid)
@@ -158,7 +159,7 @@ public class ProjectController : Controller
     [HttpPost("{projectId}/Tasks")]
     public async Task<IActionResult> CreateTask(Guid projectId,[FromBody]List<CreateTaskRequestDto> taskList)
     {
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId == null)
             throw new UserLoginException("Lutfen tekrar giris yapiniz");
         if(taskList.Count < 1)
@@ -213,7 +214,7 @@ public class ProjectController : Controller
     {
         if (!ModelState.IsValid)
             return BadRequest(new {message = "Lutfen status degerini Ready,InProgress veya Done olarak ayarlayin "});
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId == null) 
             throw new UserLoginException("Lutfen tekrar giris yapiniz");
 
@@ -248,7 +249,7 @@ public class ProjectController : Controller
     [HttpPost("adduser")]
     public async Task<IActionResult> AddUserToProject([FromBody]AddUserRequestDto request)
     {
-        var userId =  User.FindFirst("UserId")?.Value;
+        var userId =  User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId == null)
             throw new UserLoginException("Lutfen tekrar giris yapiniz");
         var projectUser = await _dbContext.ProjectUsers
@@ -286,7 +287,7 @@ public class ProjectController : Controller
     [HttpGet("join/{pinCode}")]
     public async Task<IActionResult> JoinProject(int pinCode)
     {
-        var  userId = User.FindFirst("UserId")?.Value;
+        var  userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId == null)
             throw new UserLoginException("Lutfen tekrar giris yapiniz");
         else
@@ -326,7 +327,7 @@ public class ProjectController : Controller
     [HttpDelete("{taskId}/Tasks")]
     public async Task<IActionResult> DeleteTask(Guid taskId)
     {
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId == null)
             return Unauthorized();
         var task = await _dbContext.ProjectTasks
@@ -366,7 +367,7 @@ public class ProjectController : Controller
     [HttpDelete("{projectId}")]
     public async Task<IActionResult> DeleteProject(Guid projectId)
     {
-        var userId = User.FindFirst("UserId")?.Value;
+        var userId = User.FindFirst(JwtTokenHelper.UserIdClaim)?.Value;
         if (userId == null)
             throw new UserLoginException("Lutfen tekrar giris yapniz");
         else
