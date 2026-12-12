@@ -1,0 +1,117 @@
+name: TaskManager CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taskmanager-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: .NET build, PostgreSQL smoke tests and Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      ASPNETCORE_ENVIRONMENT: Development
+      Jwt_Token__Issuer: TaskManagerCI
+      Jwt_Token__Audience: TaskManagerCITest
+      Jwt_Token__ExpirationMins: '10'
+      Jwt_Token__RefreshTokenExpirationHours: '1'
+      CI_DB_PASSWORD: ${{ format('ci-only-{0}-{1}', github.run_id, github.run_attempt) }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: taskmanager_ci
+          POSTGRES_DB: taskmanager_ci
+          POSTGRES_PASSWORD: ${{ format('ci-only-{0}-{1}', github.run_id, github.run_attempt) }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U taskmanager_ci -d taskmanager_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install .NET from global.json
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+
+      - name: Release build and publish
+        run: |
+          dotnet restore TaskManager.sln
+          dotnet build TaskManager.sln --configuration Release --no-restore
+          dotnet publish TaskManager/TaskManager.csproj --configuration Release --no-build --output "$RUNNER_TEMP/taskmanager-publish"
+
+      - name: Prepare disposable database
+        env:
+          CI_DB_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          db="Host=127.0.0.1;Port=$CI_DB_PORT;Database=taskmanager_ci;Username=taskmanager_ci;Password=$CI_DB_PASSWORD"
+          jwt="$(openssl rand -hex 64)"
+          echo "::add-mask::$jwt"
+          {
+            printf 'ConnectionStrings__PostgresConnection=%s\n' "$db"
+            printf 'Jwt_Token__SecretKey=%s\n' "$jwt"
+          } >> "$GITHUB_ENV"
+          export ConnectionStrings__PostgresConnection="$db"
+          export Jwt_Token__SecretKey="$jwt"
+          # The repository does not ship migrations yet. Generate a baseline
+          # only in a disposable copy against the empty CI database.
+          schema_dir="$(mktemp -d "$RUNNER_TEMP/taskmanager-schema.XXXXXX")"
+          git archive HEAD | tar -xf - -C "$schema_dir"
+          cd "$schema_dir"
+          dotnet tool restore
+          dotnet restore TaskManager.sln
+          dotnet ef migrations add CiInitial --project TaskManager/TaskManager.csproj
+          dotnet ef database update --project TaskManager/TaskManager.csproj
+
+      - name: Smoke-test the published API
+        run: |
+          (cd "$RUNNER_TEMP/taskmanager-publish"; exec dotnet TaskManager.dll --urls http://127.0.0.1:5088) > "$RUNNER_TEMP/taskmanager-api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          python3 tests/smoke_test.py --port 5088
+
+      - name: Build the Docker image
+        run: docker build --pull -f TaskManager/Dockerfile -t taskmanager:ci .
+
+      - name: Smoke-test the Docker image
+        env:
+          CI_DOCKER_NETWORK: ${{ job.services.postgres.network }}
+        run: |
+          export ConnectionStrings__PostgresConnection="Host=postgres;Port=5432;Database=taskmanager_ci;Username=taskmanager_ci;Password=$CI_DB_PASSWORD"
+          docker run --detach --name taskmanager-ci --network "$CI_DOCKER_NETWORK" \
+            -p 127.0.0.1:5089:8080 \
+            -e ASPNETCORE_ENVIRONMENT -e ConnectionStrings__PostgresConnection \
+            -e Jwt_Token__SecretKey -e Jwt_Token__Issuer -e Jwt_Token__Audience \
+            -e Jwt_Token__ExpirationMins -e Jwt_Token__RefreshTokenExpirationHours \
+            taskmanager:ci
+          python3 tests/smoke_test.py --port 5089
+
+      - name: Print diagnostics on failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/taskmanager-api.log" ]; then
+            cat "$RUNNER_TEMP/taskmanager-api.log"
+          fi
+          docker logs taskmanager-ci 2>&1 || true
+
+      - name: Clean up API container
+        if: always()
+        run: docker rm -f taskmanager-ci >/dev/null 2>&1 || true

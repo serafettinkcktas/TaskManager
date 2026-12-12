@@ -39,6 +39,12 @@ docker build --pull -f TaskManager/Dockerfile -t taskmanager:net10 .
 docker run --rm --env-file taskmanager.env -e ASPNETCORE_ENVIRONMENT=Development -p 127.0.0.1:8080:8080 taskmanager:net10
 ```
 
+## Otomatik kontroller
+
+GitHub Actions, pull request'lerde Release derlemesini ve Docker imajını doğrular. Aynı API testi hem yayımlanan uygulamada hem konteynerde geçici PostgreSQL ile çalışır. Canlıya dağıtım yapmaz ve canlı veritabanı bilgisi kullanmaz.
+
+API yerelde Development modunda boş bir test veritabanıyla çalışıyorsa aynı testi `python3 tests/smoke_test.py --port 8080` komutuyla çalıştırabilirsin. Test deneme kayıtları oluşturur; canlı veritabanında çalıştırma. İstekleri tek tek denemek için [TaskManager.http](TaskManager/TaskManager.http) dosyasını kullan.
+
 ### Endpointler
 
 
@@ -61,7 +67,7 @@ Register,Login,Refresh dışındaki tüm endpointler korumalıdır.
 | PUT     `/api/Project/{projectId}` | Proje güncelle 
 | DELETE  `/api/Project/{projectId}` | Proje sil
 | POST    `/api/Project/adduser`     | Projeye katılımcı ekle
-| GET     `/api/project/join{pincode}` | Projeye katıl
+| GET     `/api/Project/join/{pinCode}` | Projeye katıl
 
 ### Görev İşlemleri
 
@@ -93,7 +99,7 @@ POST /api/User/Login
 Content-Type: application/json
 
 {
-  "userName": "testuser",
+  "email": "test@example.com",
   "password": "<TEST_PASSWORD>"
 }
 ```

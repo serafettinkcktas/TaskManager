@@ -1,6 +1,53 @@
-@TaskManager_HostAddress = http://localhost:5273
+@baseUrl = http://localhost:8080
+@email = taskmanager-local@example.test
+@password = REPLACE_WITH_LOCAL_TEST_PASSWORD
+@accessToken = PASTE_LOGIN_ACCESS_TOKEN_HERE
+@projectId = REPLACE_WITH_PROJECT_ID_FROM_LIST
 
-GET {{TaskManager_HostAddress}}/weatherforecast/
-Accept: application/json
+### Register a user in the local development database
+POST {{baseUrl}}/api/User/Register
+Content-Type: application/json
 
-###
+{
+  "userName": "taskmanagerlocal",
+  "email": "{{email}}",
+  "password": "{{password}}",
+  "firstName": "Local",
+  "lastName": "Test"
+}
+
+### Log in, then copy token.accessToken into accessToken
+POST {{baseUrl}}/api/User/Login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Create a project
+POST {{baseUrl}}/api/Project
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "header": "Yerel test projesi",
+  "description": "TaskManager API denemesi"
+}
+
+### List projects and copy the id into projectId
+GET {{baseUrl}}/api/Project
+Authorization: Bearer {{accessToken}}
+
+### Add a task
+POST {{baseUrl}}/api/Project/{{projectId}}/Tasks
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+[
+  { "description": "Yerel test görevi" }
+]
+
+### Read the project and its tasks
+GET {{baseUrl}}/api/Project/ProjectInfo/{{projectId}}
+Authorization: Bearer {{accessToken}}
