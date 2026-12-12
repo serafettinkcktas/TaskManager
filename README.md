@@ -1,59 +1,52 @@
-###  TaskManager API 
-Kullanıcıların hesap oluşturup bu hesaba giriş yapabildiği, hesap içerisinde projeler oluşturup projelere görev atayabildği, farklı kullanıcıları ekleyebildiği bir REST API
+# TaskManager API
 
-### Teknolojiler 
-- .NET 8
-- PostgreSQL
-- JWT
-- Serilog
-- EfCore
-### Docker İle Kurulum
-1) Repoyu Klonla => git clone https://github.com/Phantomer-soft/TaskManager.git
-2) Konteyner build et =>  docker build -t taskmanager . 
-3) Konteyneri çalıştır => docker run taskmanager
-4) Konteyner id bulunur => docker ps a 
-5) Tarayıcıda =>  konteynerid:8080/swagger
-6) Kontrol edilebilir 
+Hesap, proje, ekip ve görev yönetimi için ASP.NET Core REST API. .NET 10 LTS, EF Core, PostgreSQL/Npgsql, JWT ve Serilog kullanır.
 
+## Yerel kurulum
 
-### KURULUM 
+1. .NET 10 SDK ve bir PostgreSQL veritabanı hazırla. Komutları depo kökünde çalıştır:
+   ```bash
+   dotnet restore TaskManager.sln
+   dotnet tool restore
+   ```
+2. Gerçek değerleri repoya yazmadan yerel ortam değişkenlerini ayarla. Aşağıdaki örnek Bash içindir; bağlantı dizesini kendi yerel test veritabanına göre değiştir.
+   ```bash
+   export ConnectionStrings__PostgresConnection='Host=localhost;Port=5432;Database=taskmanager_dev;Username=local_user;Password=<LOCAL_DB_PASSWORD>'
+   export Jwt_Token__SecretKey="$(openssl rand -hex 64)"
+   export Jwt_Token__Issuer='TaskManagerApi'
+   export Jwt_Token__Audience='TaskManagerClient'
+   export Jwt_Token__ExpirationMins=10
+   export Jwt_Token__RefreshTokenExpirationHours=24
+   ```
+3. Bu depo dalı EF migration dosyalarını içermiyor. **Yalnızca yeni, boş bir geliştirme veritabanı** için:
+   ```bash
+   dotnet ef migrations add InitialCreate --project TaskManager/TaskManager.csproj
+   dotnet ef database update --project TaskManager/TaskManager.csproj
+   ```
+   Mevcut bir kurulumda yeni bir başlangıç migration'ı uygulama; o kurulumun migration geçmişini kullan.
+4. Uygulamayı başlat:
+   ```bash
+   ASPNETCORE_ENVIRONMENT=Development dotnet run --project TaskManager/TaskManager.csproj --no-launch-profile --urls http://localhost:8080
+   ```
+   Swagger: <http://localhost:8080/swagger>. Swagger yalnızca Development ortamında açıktır.
 
-1) Repoyu Klonla   =>   git clone https://github.com/Phantomer-soft/TaskManager.git
-2) Repoya Gir
-3) appsettings.json ayarla
+## Docker
 
-========ÖRNEK APPSETTINGS.JSON===============
-{
-  "Logging": {
-    "LogLevel": {
-      "Default": "Information",
-      "Microsoft.AspNetCore": "Warning"
-    }
-  },
-  "AllowedHosts": "*",
-  "ConnectionStrings": 
-  {
-    "PostgresConnection":"Host=localhost;Port=5432;Database=taskDb;Username=taskmanageradmin;Password=1Task1Manager1!"
-  },
-  "Jwt_Token":
-  {
-    "SecretKey" : " Son derece guvenlikli super gizli bir sifre olsa bile cozulebilir",
-    "Issuer": "TaskManagerApi",
-    "Audience": "TaskManagerClient",
-    "ExpirationMins": 10,
-    "RefreshTokenExpirationHours": 24
-  }
-}
-==============================================
+Aşağıdaki komutları depo kökünde çalıştır. Önce veritabanı şemasını yukarıdaki gibi hazırla. `taskmanager.env` dosyasına yukarıdaki altı yapılandırma anahtarını `ANAHTAR=değer` biçiminde yaz; dosyayı commit etme. Bağlantı dizesindeki PostgreSQL adresi konteyner içinden erişilebilir olmalı. PostgreSQL başka bir konteynerdeyse ikisini aynı Docker ağına al ve veritabanı servis adını kullan.
 
+```bash
+docker build --pull -f TaskManager/Dockerfile -t taskmanager:net10 .
+docker run --rm --env-file taskmanager.env -e ASPNETCORE_ENVIRONMENT=Development -p 127.0.0.1:8080:8080 taskmanager:net10
+```
 
-4) Migration oluştur     =>     dotnet ef migrations add CreateDbFirst
-5) Migration uygula      =>     dotnet ef database update
-6) Çalıştır              =>     dotnet run 
+## Otomatik kontroller
+
+GitHub Actions, pull request'lerde Release derlemesini ve Docker imajını doğrular. Aynı API testi hem yayımlanan uygulamada hem konteynerde geçici PostgreSQL ile çalışır. Canlıya dağıtım yapmaz ve canlı veritabanı bilgisi kullanmaz.
+
+API yerelde Development modunda boş bir test veritabanıyla çalışıyorsa aynı testi `python3 tests/smoke_test.py --port 8080` komutuyla çalıştırabilirsin. Test deneme kayıtları oluşturur; canlı veritabanında çalıştırma. İstekleri tek tek denemek için [TaskManager.http](TaskManager/TaskManager.http) dosyasını kullan.
 
 ### Endpointler
 
-POSTMAN DAVETİ : https://yty51757-1399428.postman.co/workspace/Yt-Yt's-Workspace~bc27a9f5-a1db-4dba-84af-553a828622f9/collection/49965296-7d3fb0fc-ec11-4e50-84d3-4ce982248332?action=share&source=copy-link&creator=49965296
 
 Tüm korumalı endpointler `Authorization: Bearer <token>` header'ı gerektirir.
 Register,Login,Refresh dışındaki tüm endpointler korumalıdır.
@@ -74,7 +67,7 @@ Register,Login,Refresh dışındaki tüm endpointler korumalıdır.
 | PUT     `/api/Project/{projectId}` | Proje güncelle 
 | DELETE  `/api/Project/{projectId}` | Proje sil
 | POST    `/api/Project/adduser`     | Projeye katılımcı ekle
-| GET     `/api/project/join{pincode}` | Projeye katıl
+| GET     `/api/Project/join/{pinCode}` | Projeye katıl
 
 ### Görev İşlemleri
 
@@ -92,7 +85,7 @@ Content-Type: application/json
 
 {
   "userName": "testuser",
-  "password": "Test123.",
+  "password": "<TEST_PASSWORD>",
   "email": "test@example.com",
   "firstName": "Test",
   "lastName": "User"
@@ -106,8 +99,8 @@ POST /api/User/Login
 Content-Type: application/json
 
 {
-  "userName": "testuser",
-  "password": "Test123."
+  "email": "test@example.com",
+  "password": "<TEST_PASSWORD>"
 }
 ```
 
