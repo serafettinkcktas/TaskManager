@@ -51,7 +51,7 @@ def verify(port):
         try:
             spec = request("GET", swagger, quiet=True)
             break
-        except (URLError, TimeoutError, RuntimeError) as error:
+        except (URLError, ConnectionError, TimeoutError, RuntimeError) as error:
             if time.monotonic() >= deadline:
                 raise RuntimeError("The local API did not become ready") from error
             time.sleep(0.5)
